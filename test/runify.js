@@ -547,8 +547,8 @@ hosts.forEach(function (record) {
         }
 
         if (type === "spidermonkey") {
-          hostArguments = "--disable-weak-refs";
-          source = 'print(typeof WeakRef === "undefined");';
+          hostArguments = "--disable-tosource";
+          source = 'print(typeof uneval === "undefined");';
         }
 
         if (type === "node") {
@@ -561,6 +561,30 @@ hosts.forEach(function (record) {
           ...options,
         });
         const result = await agent.evalScript(source);
+        expect(result.stdout.trim()).toBe("true");
+
+        await agent.stop();
+        await agent.destroy();
+      });
+
+      it('creates "optional" environments correctly for module code (hostArgs)', async () => {
+        // the module flag should still work when passing host arguments
+        const cases = {
+          javascriptcore: ["--useDollarVM=true", 'print(typeof $vm === "object");'],
+          spidermonkey: ["--disable-tosource", 'print(typeof uneval === "undefined");'],
+          v8: ["--expose_gc", 'print(typeof gc === "function");'],
+        };
+        if (!Object.hasOwn(cases, type)) {
+          return;
+        }
+        const [hostArguments, source] = cases[type];
+
+        const agent = await eshost.createAgent(type, {
+          hostArguments,
+          ...options,
+        });
+        const result = await agent.evalScript(source, { module: true });
+        expect(result.error).toBe(null);
         expect(result.stdout.trim()).toBe("true");
 
         await agent.stop();
