@@ -788,10 +788,9 @@ hosts.forEach(function (record) {
 
     describe("Normal module evaluation", function () {
       let records;
-      // For now we're only going to confirm these in
-      // JavaScriptCore, SpiderMonkey, V8
+      // For now we're only going to confirm these in a subset of engines
       //
-      if (!["javascriptcore", "spidermonkey", "v8"].includes(type)) {
+      if (!["graaljs", "javascriptcore", "spidermonkey", "v8"].includes(type)) {
         return;
       }
 
