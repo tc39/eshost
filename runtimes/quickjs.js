@@ -1,34 +1,31 @@
-/* run-test262 exposes a $262 object, so we need to redfine it for safe shortName mapping */
-const qjs = globalThis["\x24262"];
-const DollarCreateRealm = qjs.createRealm;
-const DollarEvalScript = qjs.evalScript.bind(qjs);
+// QuickJS exposes its test262 host API as `$262` in `run-test262`.
+//
+// https://github.com/bellard/quickjs/blob/master/run-test262.c
 
-var $262 = Object.assign({}, qjs);
-$262.source = $SOURCE;
-$262.destroy = function () {};
-$262.gc = function () {
-  throw new Test262Error("gc() not yet supported.");
-};
-$262.evalScript = function (code) {
-  try {
-    DollarEvalScript(code);
-    return { type: "normal", value: undefined };
-  } catch (e) {
-    return { type: "throw", value: e };
-  }
-};
-$262.createRealm = function (options = {}) {
-  const realm = DollarCreateRealm(options);
-  realm.evalScript($262.source);
-  realm.source = $262.source;
-  realm.destroy = () => {
-    if (options.destroy) {
-      options.destroy();
-    }
+{
+  const native262 = globalThis.$262;
+  const $262 = {
+    /* No AbstractModuleSource */
+    createRealm() {
+      const realm = native262.createRealm();
+      realm.evalScript(this.source);
+      realm.global.$262.source = this.source;
+      return realm.global.$262;
+    },
+    detachArrayBuffer: native262.detachArrayBuffer,
+    evalScript: native262.evalScript,
+    gc: native262.gc,
+    global: globalThis,
+    IsHTMLDDA: native262.IsHTMLDDA,
+    agent: native262.agent,
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
   };
-  const globals = options.globals || {};
-  for (let glob in globals) {
-    realm.global[glob] = globals[glob];
-  }
-  return realm;
-};
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://github.com/bellard/quickjs/blob/6daaa0f12ac4614ffe81376f6f86cc962d4693e7/run-test262.c#L946-L947
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}

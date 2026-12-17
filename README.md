@@ -134,6 +134,8 @@ For console agents, `destroy()` calls `stop()`. For browser agents, `destroy()` 
 
 ## Runtime Library
 
+Code running in an agent has access to the host-defined functions specified by [test262's INTERPRETING.md](https://github.com/tc39/test262/blob/main/INTERPRETING.md), as far as the host supports them, plus a few `eshost`-specific additions.
+
 ### `print(str)`
 
 Prints `str` to stdout.
@@ -142,7 +144,7 @@ Prints `str` to stdout.
 
 A reference to the global object.
 
-### `$262.createRealm(options)`
+### `$262.createRealm()`
 
 Creates a new realm, returning that realm's runtime library (`$262`).
 
@@ -153,28 +155,9 @@ $sub = $262.createRealm();
 $subsub = $sub.createRealm();
 ```
 
-You can also use a destroy callback that gets called when the code inside the realm calls `$262.destroy()`. For example:
-
-```js
-$sub = $262.createRealm({
-  destroy() {
-    print("destroyed!");
-  },
-});
-
-$sub.evalScript("$262.destroy()"); // prints "destroyed!"
-```
-
-- `options`
-
-  | Property  | Description                                                                                                          |
-  | --------- | -------------------------------------------------------------------------------------------------------------------- |
-  | `globals` | An object containing properties to add to the global object in the new realm.                                        |
-  | `destroy` | A callback that is called when the code executing in the realm destroys its realm (ie. by calling `$262.destroy()`). |
-
 ### `$262.evalScript(code)`
 
-Creates a new script and evals `code` in that realm. If an error is thrown, it will be passed to the onError callback.
+Evaluates `code` as a new script in the realm and returns its completion value. Errors thrown by the script are rethrown.
 
 Scripts are different from eval in that lexical bindings go into the global lexical contour rather than being scoped to the eval.
 

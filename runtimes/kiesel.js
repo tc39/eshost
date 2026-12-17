@@ -1,33 +1,32 @@
-function print(str) {
-  Kiesel.print(str);
-}
+// Kiesel exposes its test262 host functions on the `Kiesel` object.
+//
+// https://codeberg.org/kiesel-js/kiesel/src/branch/main/src/cli.zig
 
-var $262 = {
-  global: globalThis,
-  gc() {
-    return Kiesel.gc.collect();
-  },
-  createRealm(options) {
-    var realm = Kiesel.createRealm();
-    realm.eval(this.source);
-    realm.$262.source = this.source;
-    return realm.$262;
-  },
-  detachArrayBuffer(buffer) {
-    return Kiesel.detachArrayBuffer(buffer);
-  },
-  evalScript(code) {
-    try {
-      Kiesel.evalScript(code);
-      return { type: "normal", value: undefined };
-    } catch (e) {
-      return { type: "throw", value: e };
-    }
-  },
-  destroy() {
-    /* noop */
-  },
-  IsHTMLDDA: Kiesel.createIsHTMLDDA(),
-  source: $SOURCE,
-  agent: {},
-};
+{
+  const Kiesel = globalThis.Kiesel;
+  const print = Kiesel.print;
+  const $262 = {
+    /* No AbstractModuleSource */
+    createRealm() {
+      const realm = Kiesel.createRealm();
+      realm.eval(this.source);
+      realm.$262.source = this.source;
+      return realm.$262;
+    },
+    detachArrayBuffer: Kiesel.detachArrayBuffer,
+    evalScript: Kiesel.evalScript,
+    gc: Kiesel.gc.collect,
+    global: globalThis,
+    IsHTMLDDA: Kiesel.createIsHTMLDDA(),
+    /* No agent */
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
+  };
+
+  Object.defineProperties(globalThis, {
+    print: { value: print, writable: true, enumerable: false, configurable: true },
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}

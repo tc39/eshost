@@ -1,20 +1,25 @@
-var $262 = {
-  global: globalThis,
-  gc() {
-    return gc();
-  },
-  createRealm(options) {
-    throw new Test262Error("createRealm() not yet supported.");
-  },
-  evalScript(code) {
-    throw new Test262Error("evalScript() not yet supported.");
-  },
-  destroy() {
-    /* noop */
-  },
-  /* No IsHTMLDDA */
-  source: $SOURCE,
-  get agent() {
-    throw new Test262Error("agent.* not yet supported.");
-  },
-};
+// Hermes defines `print` itself, and `HermesInternal.detachArrayBuffer` with `-Xhermes-internal-test-methods`.
+//
+// https://github.com/facebook/hermes/blob/main/lib/VM/JSLib/HermesInternal.cpp
+
+{
+  const $262 = {
+    /* No AbstractModuleSource */
+    /* No createRealm */
+    detachArrayBuffer: globalThis.HermesInternal.detachArrayBuffer,
+    /* No evalScript */
+    gc: globalThis.gc,
+    global: globalThis,
+    /* No IsHTMLDDA */
+    /* No agent */
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
+  };
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://github.com/meta/hermes/blob/a16ff0731543ca9ab4d9b18822d0942a445733c4/lib/VM/JSLib/GlobalObject.cpp#L746-L747
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}

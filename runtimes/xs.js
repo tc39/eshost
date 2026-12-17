@@ -1,36 +1,26 @@
-var $262 = globalThis.$262;
+// XS exposes its test262 host API as `$262` in `xst`.
+//
+// https://github.com/Moddable-OpenSource/moddable/blob/public/xs/tools/xst.c
 
-if (!$262) {
-  $262 = {
+{
+  const native262 = globalThis.$262;
+  const $262 = {
+    /* No AbstractModuleSource */
+    createRealm: native262.createRealm,
+    detachArrayBuffer: native262.detachArrayBuffer,
+    evalScript: native262.evalScript,
+    gc: native262.gc,
     global: globalThis,
-    createRealm() {
-      throw new Test262Error("createRealm() not yet supported.");
+    /* No IsHTMLDDA */
+    agent: native262.agent,
+    destroy() {
+      /* noop */
     },
-    evalScript(code) {
-      try {
-        global.evalScript(code);
-        return { type: "normal", value: undefined };
-      } catch (e) {
-        return { type: "throw", value: e };
-      }
-    },
-    gc() {
-      throw new Test262Error("gc() not yet supported.");
-    },
-    agent: (function () {
-      function thrower() {
-        throw new Test262Error("agent.* not yet supported.");
-      }
-      return {
-        start: thrower,
-        broadcast: thrower,
-        getReport: thrower,
-        sleep: thrower,
-        monotonicNow: thrower,
-      };
-    })(),
+    source: $SOURCE,
   };
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://github.com/Moddable-OpenSource/moddable/blob/5ecb509b60e88d3313044f8f2c725e4d14c06b88/xs/tools/xst.c#L421
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
 }
-/* No IsHTMLDDA */
-$262.destroy = function () {};
-$262.source = $SOURCE;

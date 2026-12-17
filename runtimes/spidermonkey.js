@@ -1,93 +1,31 @@
-var $262 = {
-  global: Function("return this")(),
-  gc() {
-    return gc();
-  },
-  createRealm(options) {
-    options = options || {};
-    options.globals = options.globals || {};
-
-    var realm = newGlobal();
-    realm.eval(this.source);
-    realm.$262.source = this.source;
-    realm.$262.destroy = function () {
-      if (options.destroy) {
-        options.destroy();
-      }
-    };
-    for (var glob in options.globals) {
-      realm.$262.global[glob] = options.globals[glob];
-    }
-
-    return realm.$262;
-  },
-  evalScript(code) {
-    try {
-      evaluate(code);
-      return { type: "normal", value: undefined };
-    } catch (e) {
-      return { type: "throw", value: e };
-    }
-  },
-  destroy() {
-    /* noop */
-  },
-  get IsHTMLDDA() {
-    /* objectEmulatingUndefined was replaced by createIsHTMLDDA in newer SpiderMonkey builds. */
-    if (typeof createIsHTMLDDA === "function") {
-      return createIsHTMLDDA();
-    }
-    return objectEmulatingUndefined();
-  },
-  source: $SOURCE,
-  /* https://github.com/mozilla/gecko-dev/blob/b9f0fcc3d6c0e9fffe5208212553aedd51e1428c/js/src/builtin/TestingFunctions.cpp */
-  detachArrayBuffer,
-  agent: (function () {
+{
+  const agent = (function (global) {
     /*
       This Source Code Form is subject to the terms of the Mozilla Public
       License, v. 2.0. If a copy of the MPL was not distributed with this
       file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
       This agent source is adapted from
-      https://github.com/mozilla/gecko-dev/blob/master/js/src/tests/test262-host.js
+      https://github.com/mozilla-firefox/firefox/blob/40a223c3f944b0407bbd951e4147ca959e351afb/js/src/tests/test262-host.js
     */
+    var Atomics = global.Atomics;
+    var SharedArrayBuffer = global.SharedArrayBuffer;
+    var Int32Array = global.Int32Array;
+    var setSharedArrayBuffer = global.setSharedArrayBuffer;
+    var getSharedArrayBuffer = global.getSharedArrayBuffer;
+    var evalInWorker = global.evalInWorker;
+    var monotonicNow = global.monotonicNow;
 
-    /*
-      SpiderMonkey complication: With run-time argument --no-threads
-      our test runner will not properly filter test cases that can't be
-      run because agents can't be started, and so we do a little
-      filtering here: We will quietly succeed and exit if an agent test
-      should not have been run because threads cannot be started.
-
-      Firefox complication: The test cases that use $262.agent can't
-      currently work in the browser, so for now we rely on them not
-      being run at all.
-    */
-
-    var hasEvalInWorker = typeof evalInWorker === "function";
+    var hasThreads = "helperThreadCount" in global ? global.helperThreadCount() > 0 : true;
     var hasMailbox =
-      typeof setSharedArrayBuffer === "function" && typeof getSharedArrayBuffer == "function";
+      typeof setSharedArrayBuffer === "function" && typeof getSharedArrayBuffer === "function";
+    var hasEvalInWorker = typeof evalInWorker === "function";
     var shellCode = hasMailbox && hasEvalInWorker;
-    var hasThreads = helperThreadCount ? helperThreadCount() > 0 : true;
     var sabTestable = Atomics && SharedArrayBuffer && hasThreads && shellCode;
 
-    // Date.now() is an invalid substitute for monotonicNow,
-    // but until jsshell exposes the function we need, Date.now()
-    // is the closest thing available.
-    // Ref: https://bugzilla.mozilla.org/show_bug.cgi?id=1457560
-    var monotonicNow = typeof monotonicNow === "function" ? monotonicNow : Date.now;
-
-    function thrower() {
-      throw new Test262Error("agent.* not yet supported.");
-    }
-
+    // Agents need threads and shared memory, which some shell builds don't have.
     if (!sabTestable) {
-      return {
-        start: thrower,
-        broadcast: thrower,
-        getReport: thrower,
-        sleep: thrower,
-      };
+      return undefined;
     }
 
     // The SpiderMonkey implementation uses a designated shared buffer _ia
@@ -109,57 +47,63 @@ var $262 = {
 
     var _worker_prefix =
       // BEGIN WORKER PREFIX
-      `
-if (typeof $262 == 'undefined') {
-  $262 = {};
-}
-var monotonicNow = typeof monotonicNow === 'function' ? monotonicNow : Date.now;
+      `if (typeof $262 === 'undefined')
+    $262 = {};
 $262.agent = (function (global) {
-  var ReflectApply = global.Reflect.apply;
-  var StringCharCodeAt = global.String.prototype.charCodeAt;
-  var {
-    add: Atomics_add,
-    compareExchange: Atomics_compareExchange,
-    load: Atomics_load,
-    store: Atomics_store,
-    wait: Atomics_wait,
-  } = global.Atomics;
+    var ReflectApply = global.Reflect.apply;
+    var StringCharCodeAt = global.String.prototype.charCodeAt;
+    var {
+        add: Atomics_add,
+        compareExchange: Atomics_compareExchange,
+        load: Atomics_load,
+        store: Atomics_store,
+        wait: Atomics_wait,
+    } = global.Atomics;
 
-  var {getSharedArrayBuffer} = global;
+    var {getSharedArrayBuffer} = global;
 
-  var _ia = new Int32Array(getSharedArrayBuffer());
-  var agent = {
-    receiveBroadcast(receiver) {
-      var k;
-      while (((k = Atomics_load(_ia, ${_MSG_LOC})) & 1) === 0)
-          ;
-      var received_sab = getSharedArrayBuffer();
-      var received_id = Atomics_load(_ia, ${_ID_LOC});
-      Atomics_add(_ia, ${_ACK_LOC}, 1);
-      while (Atomics_load(_ia, ${_MSG_LOC}) === k)
-          ;
-      receiver(received_sab, received_id);
-    },
-    report(msg) {
-      while (Atomics_compareExchange(_ia, ${_LOCKTXT_LOC}, 0, 1) === 1)
-          ;
-      msg = '' + msg;
-      var i = _ia[${_NEXT_LOC}];
-      _ia[i++] = msg.length;
-      for ( let j=0 ; j < msg.length ; j++ )
-          _ia[i++] = ReflectApply(StringCharCodeAt, msg, [j]);
-      _ia[${_NEXT_LOC}] = i;
-      Atomics_add(_ia, ${_NUMTXT_LOC}, 1);
-      Atomics_store(_ia, ${_LOCKTXT_LOC}, 0);
-    },
-    sleep(s) {
-      Atomics_wait(_ia, ${_SLEEP_LOC}, 0, s);
-    },
-    leaving() {},
-    monotonicNow,
-  };
-  Atomics_add(_ia, ${_RDY_LOC}, 1);
-  return agent;
+    var _finished = { done: false };
+
+    var _ia = new Int32Array(getSharedArrayBuffer());
+    var agent = {
+        receiveBroadcast(receiver) {
+            var k;
+            while (((k = Atomics_load(_ia, ${_MSG_LOC})) & 1) === 0)
+                ;
+            var received_sab = getSharedArrayBuffer();
+            var received_id = Atomics_load(_ia, ${_ID_LOC});
+            Atomics_add(_ia, ${_ACK_LOC}, 1);
+            while (Atomics_load(_ia, ${_MSG_LOC}) === k)
+                ;
+            receiver(received_sab, received_id);
+            waitForDone(_finished);
+        },
+
+        report(msg) {
+            while (Atomics_compareExchange(_ia, ${_LOCKTXT_LOC}, 0, 1) === 1)
+                ;
+            msg = "" + msg;
+            var i = _ia[${_NEXT_LOC}];
+            _ia[i++] = msg.length;
+            for ( let j=0 ; j < msg.length ; j++ )
+                _ia[i++] = ReflectApply(StringCharCodeAt, msg, [j]);
+            _ia[${_NEXT_LOC}] = i;
+            Atomics_add(_ia, ${_NUMTXT_LOC}, 1);
+            Atomics_store(_ia, ${_LOCKTXT_LOC}, 0);
+        },
+
+        sleep(s) {
+            Atomics_wait(_ia, ${_SLEEP_LOC}, 0, s);
+        },
+
+        leaving() {
+            _finished.done = true;
+        },
+
+        monotonicNow: global.monotonicNow,
+    };
+    Atomics_add(_ia, ${_RDY_LOC}, 1);
+    return agent;
 })(this);`;
     // END WORKER PREFIX
 
@@ -172,7 +116,7 @@ $262.agent = (function (global) {
       store: Atomics_store,
       wait: Atomics_wait,
     } = Atomics;
-    var StringFromCharCode = String.fromCharCode;
+    var StringFromCharCode = global.String.fromCharCode;
 
     return {
       start(script) {
@@ -193,9 +137,7 @@ $262.agent = (function (global) {
       },
 
       getReport() {
-        if (_numReports === Atomics_load(_ia, _NUMTXT_LOC)) {
-          return null;
-        }
+        if (_numReports === Atomics_load(_ia, _NUMTXT_LOC)) return null;
         var s = "";
         var i = _reportPtr;
         var len = _ia[i++];
@@ -211,5 +153,36 @@ $262.agent = (function (global) {
 
       monotonicNow,
     };
-  })(),
-};
+  })(globalThis);
+  const IsHTMLDDA = createIsHTMLDDA();
+  const $262 = {
+    /* AbstractModuleSource is added below */
+    createRealm() {
+      const realm = newGlobal();
+      realm.eval(this.source);
+      realm.$262.source = this.source;
+      return realm.$262;
+    },
+    detachArrayBuffer: globalThis.detachArrayBuffer,
+    evalScript: globalThis.evaluate,
+    gc: globalThis.gc,
+    global: globalThis,
+    IsHTMLDDA,
+    agent,
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
+  };
+
+  // getAbstractModuleSource returns undefined unless source phase imports are enabled.
+  const AbstractModuleSource = getAbstractModuleSource();
+  if (AbstractModuleSource !== undefined) {
+    $262.AbstractModuleSource = AbstractModuleSource;
+  }
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://github.com/mozilla-firefox/firefox/blob/40a223c3f944b0407bbd951e4147ca959e351afb/js/src/shell/js.cpp#L10099-L10101
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}
