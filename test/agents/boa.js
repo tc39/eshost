@@ -1,3 +1,5 @@
+import { stripVTControlCharacters } from "node:util";
+
 import BoaAgent from "../../lib/agents/boa.js";
 
 const OUTPUT = `ok
@@ -6,16 +8,15 @@ const OUTPUT = `ok
 /*
 foo(); @
 */
-// TODO: Update when https://github.com/boa-dev/boa/issues/5357 is fixed
-const SYNTAX_ERROR = `Error:
-  0: SyntaxError: unexpected '@' at line 1, column 8 at line 1, col 8
+const SYNTAX_ERROR = `Error:\x20
+   0: \x1b[91mSyntaxError: unexpected '@' at line 1, col 8\x1b[0m
 `;
 
 /*
 function foo() {
 */
-const SYNTAX_ERROR_ALT = `Error:
-   0: SyntaxError: abrupt end
+const SYNTAX_ERROR_ALT = `Error:\x20
+   0: \x1b[91mSyntaxError: abrupt end\x1b[0m
 `;
 
 /*
@@ -42,25 +43,25 @@ describe("BoaAgent", () => {
     it.each([
       {
         result: {
-          stdout: `${OUTPUT}${SYNTAX_ERROR_ALT}`,
-          stderr: "",
+          stdout: OUTPUT,
+          stderr: SYNTAX_ERROR_ALT,
           error: null,
         },
         expected: {
           stdout: OUTPUT,
-          stderr: SYNTAX_ERROR_ALT,
+          stderr: stripVTControlCharacters(SYNTAX_ERROR_ALT),
           error: null,
         },
       },
       {
         result: {
-          stdout: `${OUTPUT}${SYNTAX_ERROR}`,
-          stderr: "",
+          stdout: OUTPUT,
+          stderr: SYNTAX_ERROR,
           error: null,
         },
         expected: {
           stdout: OUTPUT,
-          stderr: SYNTAX_ERROR,
+          stderr: stripVTControlCharacters(SYNTAX_ERROR),
           error: null,
         },
       },
@@ -86,7 +87,7 @@ describe("BoaAgent", () => {
   describe("parseError", () => {
     it.each([
       {
-        error: SYNTAX_ERROR,
+        error: stripVTControlCharacters(SYNTAX_ERROR),
         expected: {
           name: "SyntaxError",
           message: "unexpected '@'",
@@ -99,7 +100,7 @@ describe("BoaAgent", () => {
         },
       },
       {
-        error: SYNTAX_ERROR_ALT,
+        error: stripVTControlCharacters(SYNTAX_ERROR_ALT),
         expected: {
           name: "SyntaxError",
           message: "abrupt end",

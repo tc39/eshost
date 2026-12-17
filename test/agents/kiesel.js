@@ -1,8 +1,5 @@
 import KieselAgent from "../../lib/agents/kiesel.js";
 
-const OUTPUT = `ok
-`;
-
 /*
 foo(); @
 */
@@ -30,39 +27,6 @@ const RUNTIME_ERROR = `Uncaught exception: Error: boom
 `;
 
 describe("KieselAgent", () => {
-  describe("normalizeResult", () => {
-    it.each([
-      {
-        result: {
-          stdout: `${OUTPUT}${SYNTAX_ERROR}`,
-          stderr: "",
-          error: null,
-        },
-        expected: {
-          stdout: OUTPUT,
-          stderr: SYNTAX_ERROR,
-          error: null,
-        },
-      },
-      {
-        result: {
-          stdout: `${OUTPUT}${RUNTIME_ERROR}`,
-          stderr: "",
-          error: null,
-        },
-        expected: {
-          stdout: OUTPUT,
-          stderr: RUNTIME_ERROR,
-          error: null,
-        },
-      },
-    ])("case %#", ({ result, expected }) => {
-      const agent = new KieselAgent();
-      const normalized = agent.normalizeResult(result);
-      expect(normalized).toEqual(expected);
-    });
-  });
-
   describe("parseError", () => {
     it.each([
       {

@@ -29,7 +29,6 @@ describe("ConsoleAgent", () => {
           },
           "out": "",
           "printCommand": "print",
-          "shortName": "$262",
           "transform": [Function],
         }
       `);
@@ -57,7 +56,6 @@ describe("ConsoleAgent", () => {
           },
           "out": "",
           "printCommand": "print",
-          "shortName": "$262",
           "transform": [Function],
         }
       `);
@@ -84,7 +82,6 @@ describe("ConsoleAgent", () => {
           },
           "out": "",
           "printCommand": "print",
-          "shortName": "$262",
           "transform": [Function],
         }
       `);
@@ -117,7 +114,6 @@ describe("ConsoleAgent", () => {
           },
           "out": "",
           "printCommand": "print",
-          "shortName": "$262",
           "transform": [Function],
         }
       `);
@@ -145,7 +141,6 @@ describe("ConsoleAgent", () => {
           },
           "out": "",
           "printCommand": "print",
-          "shortName": "$262",
           "transform": [Function],
         }
       `);
@@ -205,7 +200,7 @@ describe("ConsoleAgent", () => {
       let async = true;
       let compiled = agent.compile(program, { async });
 
-      expect(compiled).toMatchInlineSnapshot(`"const name = 'ConsoleAgent';var a = 1;"`);
+      expect(compiled).toMatchInlineSnapshot(`";const name = 'ConsoleAgent';var a = 1;"`);
     });
     it("Removes all linebreaks from runtime code", async () => {
       const runtime = ConsoleAgent.RUNTIME;
@@ -219,33 +214,45 @@ describe("ConsoleAgent", () => {
       let async = true;
       let compiled = agent.compile(program, { async });
 
-      expect(compiled).toMatchInlineSnapshot(`" "`);
+      expect(compiled).toMatchInlineSnapshot(`"; "`);
 
       ConsoleAgent.RUNTIME = runtime;
     });
 
-    it("Safely replaces all $262 in runtime code", async () => {
+    it("Removes comments from runtime code", async () => {
       const runtime = ConsoleAgent.RUNTIME;
-      const agent = new ConsoleAgent({
-        shortName: "Mine",
-      });
+      const agent = new ConsoleAgent();
 
       ConsoleAgent.RUNTIME = `
-        /* $262 is special */
-        var $262 = { m() { $262.something("1") } };
-        // But not very special.
+        /* A block comment */
+        var a = 1;
+        // A line comment
       `;
       let program = `
-      Mine.m();
+      var b = 2;
       `;
       let async = true;
       let compiled = agent.compile(program, { async });
 
       expect(compiled).toMatchInlineSnapshot(`
         "
-               var Mine = { m() { Mine.something("1") } }; Mine.m();
+              ; var a = 1; var b = 2;
               "
       `);
+
+      ConsoleAgent.RUNTIME = runtime;
+    });
+
+    it("Ends a directive prologue before the runtime code", async () => {
+      const runtime = ConsoleAgent.RUNTIME;
+      const agent = new ConsoleAgent();
+
+      ConsoleAgent.RUNTIME = "(function () {})();";
+      let program = '"use strict"\nvar a = 1;';
+      let async = true;
+      let compiled = agent.compile(program, { async });
+
+      expect(compiled).toBe('"use strict"\n;(function () {})();var a = 1;');
 
       ConsoleAgent.RUNTIME = runtime;
     });

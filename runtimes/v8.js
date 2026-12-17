@@ -1,47 +1,5 @@
-var $262 = {
-  global: globalThis,
-  gc() {
-    return gc();
-  },
-  createRealm(options) {
-    options = options || {};
-    options.globals = options.globals || {};
-
-    var realmId = Realm.createAllowCrossRealmAccess();
-    var realm = Realm.global(realmId);
-    Realm.eval(realmId, this.source);
-    realm.$262.source = this.source;
-    realm.$262.destroy = function () {
-      if (options.destroy) {
-        options.destroy();
-      }
-    };
-    for (var glob in options.globals) {
-      realm.$262.global[glob] = options.globals[glob];
-    }
-
-    return realm.$262;
-  },
-  evalScript(code) {
-    var realmId = typeof this.realm === "number" ? this.realm : Realm.current();
-    try {
-      Realm.eval(realmId, code);
-      return { type: "normal", value: undefined };
-    } catch (e) {
-      return { type: "throw", value: e };
-    }
-  },
-  destroy() {
-    /* noop */
-  },
-  /* No IsHTMLDDA */
-  source: $SOURCE,
-  realm: Realm.current(),
-  detachArrayBuffer(buffer) {
-    var w = new Worker("", { type: "string" });
-    w.postMessage("", [buffer]);
-  },
-  agent: (function () {
+{
+  const agent = (function () {
     /*
       Copyright 2017 the V8 project authors. All rights reserved.
       Use of this source code is governed by a BSD-style license that can be
@@ -156,5 +114,52 @@ var $262 = {
       },
     };
     return agent;
-  })(),
-};
+  })();
+
+  const realmId = Realm.current();
+  const $262 = {
+    /* AbstractModuleSource is added below */
+    createRealm() {
+      const realmId = Realm.createAllowCrossRealmAccess();
+      const realm = Realm.global(realmId);
+      Realm.eval(realmId, this.source);
+      realm.$262.source = this.source;
+      return realm.$262;
+    },
+    detachArrayBuffer(buffer) {
+      const worker = new Worker("", { type: "string" });
+      worker.postMessage("", [buffer]);
+    },
+    evalScript(code) {
+      return Realm.eval(realmId, code);
+    },
+    gc: globalThis.gc,
+    global: globalThis,
+    /* IsHTMLDDA is added below */
+    agent,
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
+  };
+
+  // WebAssembly.Module's [[Prototype]] is %AbstractModuleSource% when V8 implements source phase
+  // imports, and Function.prototype otherwise.
+  // https://webassembly.github.io/esm-integration/js-api/index.html#modules
+  if (Object.getPrototypeOf(WebAssembly.Module) !== Function.prototype) {
+    $262.AbstractModuleSource = Object.getPrototypeOf(WebAssembly.Module);
+  }
+
+  // The agent only passes --allow-natives-syntax to tests that use IsHTMLDDA, and Function() keeps the
+  // natives syntax out of this file so that it parses without the flag.
+  try {
+    $262.IsHTMLDDA = Function("return %GetUndetectable()")();
+  } catch (error) {
+    /* No IsHTMLDDA */
+  }
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://chromium.googlesource.com/v8/v8/+/452445b1488883abb353131dfc3e91f21c4a7546/src/d8/d8.cc#5197
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}

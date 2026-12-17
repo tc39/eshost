@@ -1,41 +1,39 @@
-// $262 object is provided, however the shortName options
-// requires redefinition to prevent regeference error.
-// (behind --experimental-options --js.test262-mode=true flags)
-const graaljs = globalThis["\x24262"];
-const DollarCreateRealm = graaljs.createRealm;
-const DollarEvalScript = graaljs.evalScript;
-const $262 = Object.assign({}, graaljs);
+// GraalJS exposes its test262 host API as `$262` with `--js.test262-mode=true`.
+//
+// https://github.com/oracle/graaljs/blob/master/graal-js/src/com.oracle.truffle.js/src/com/oracle/truffle/js/builtins/testing/Test262Builtins.java
 
-$262.global = globalThis;
-$262.gc = function () {
-  throw new Test262Error("gc() not yet supported.");
-};
-$262.destroy = function () {
-  /* noop */
-};
-/* No IsHTMLDDA */
-$262.source = $SOURCE;
-
-$262.evalScript = function (code) {
-  try {
-    DollarEvalScript(code);
-    return { type: "normal", value: undefined };
-  } catch (e) {
-    return { type: "throw", value: e };
-  }
-};
-$262.createRealm = function (options = {}) {
-  const realm = DollarCreateRealm(options);
-  realm.evalScript($262.source);
-  realm.source = $262.source;
-  realm.destroy = () => {
-    if (options.destroy) {
-      options.destroy();
-    }
+{
+  const native262 = globalThis.$262;
+  const $262 = {
+    /* AbstractModuleSource is added below */
+    createRealm() {
+      const realm = native262.createRealm();
+      realm.evalScript(this.source);
+      realm.global.$262.source = this.source;
+      return realm.global.$262;
+    },
+    detachArrayBuffer: native262.detachArrayBuffer,
+    evalScript: native262.evalScript,
+    gc: native262.gc,
+    global: globalThis,
+    /* No IsHTMLDDA */
+    agent: native262.agent,
+    destroy() {
+      /* noop */
+    },
+    source: $SOURCE,
   };
-  const globals = options.globals || {};
-  for (let glob in globals) {
-    realm.global[glob] = globals[glob];
+
+  // GraalJS only defines AbstractModuleSource with --js.source-phase-imports, which defaults to the value of
+  // --js.webassembly (off by default).
+  // https://github.com/oracle/graaljs/blob/2111f83f5cdc64114c7e8cc13bf08ad4a76933b3/graal-js/src/com.oracle.truffle.js/src/com/oracle/truffle/js/runtime/builtins/JSTest262.java#L69-L71
+  // https://github.com/oracle/graaljs/blob/2111f83f5cdc64114c7e8cc13bf08ad4a76933b3/graal-js/src/com.oracle.truffle.js/src/com/oracle/truffle/js/runtime/JSContextOptions.java#L919
+  if ("AbstractModuleSource" in native262) {
+    $262.AbstractModuleSource = native262.AbstractModuleSource;
   }
-  return realm;
-};
+
+  Object.defineProperties(globalThis, {
+    // print is defined: https://github.com/oracle/graaljs/blob/9d3df3bf885faf268185587bb6c1de268c46fa91/graal-js/src/com.oracle.truffle.js/src/com/oracle/truffle/js/builtins/GlobalBuiltins.java#L285
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
+  });
+}

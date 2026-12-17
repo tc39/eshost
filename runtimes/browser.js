@@ -1,25 +1,16 @@
-(function () {
-  "use strict";
-
-  // The global $262 binding will be removed if the `shortName` option is in use.
-  // Maintain a function-scoped binding for internal use.
-  var $262 = (window.$262 = {
-    global: this,
-    // Because the source text of this file is used as the "replaceValue" of
-    // `String.prototype.replace`, care must be taken to avoid character
-    // sequences which have special meaning in that context (notably the "dollar
-    // sign" character followed immediately by the "single quotation mark"
-    // character).
-    shortName: "$262 ".slice(0, 4),
-    createRealm(options) {
-      options = options || {};
-      const globals = options.globals || {};
-
-      var frame = document.createElement("iframe");
+{
+  const print = function print(value) {
+    $262.socket.emit("print", String(value));
+  };
+  const structuredClone = globalThis.structuredClone;
+  const $262 = {
+    /* No AbstractModuleSource */
+    createRealm() {
+      const frame = document.createElement("iframe");
       document.body.appendChild(frame);
-      var fwin = frame.contentWindow;
-      var fdoc = fwin.document;
-      var fscript = fdoc.createElement("script");
+      const fwin = frame.contentWindow;
+      const fdoc = fwin.document;
+      const fscript = fdoc.createElement("script");
 
       // The following is a workaround for a bug in Chromium related to reporting
       // errors produced from evaluating code using `eval`.
@@ -28,67 +19,47 @@
 
       fscript.textContent = this.source;
       fdoc.body.appendChild(fscript);
-      var f$262 = fwin.$262;
-      delete fwin.$262;
-      fwin[$262.shortName] = f$262;
+      const f$262 = fwin.$262;
       f$262.source = this.source;
       f$262.socket = this.socket;
-
-      for (var glob in globals) {
-        fwin[glob] = globals[glob];
-      }
-
       f$262.destroy = function () {
         document.body.removeChild(frame);
-
-        if (options.destroy) {
-          options.destroy();
-        }
       };
 
       return f$262;
     },
-    evalScript(code, options) {
-      options = options || {};
-
-      var s = document.createElement("script");
+    detachArrayBuffer(buffer) {
+      structuredClone(buffer, { transfer: [buffer] });
+    },
+    evalScript(code) {
+      const s = document.createElement("script");
       s.textContent = code;
-      var error = null;
+      // The thrown value may be any value, including undefined.
+      let threw = false;
+      let error;
       window.onerror = function (message, file, row, col, err) {
-        if (!err) {
-          // make up some error for Edge.
-          err = {
-            name: "Error",
-            message,
-          };
-        }
-
+        threw = true;
         error = err;
       };
       document.body.appendChild(s);
-      if (window) {
-        window.onerror = null;
-      }
+      window.onerror = null;
 
-      if (error) {
-        return { type: "throw", value: error };
-      } else {
-        return { type: "normal", value: undefined };
+      if (threw) {
+        throw error;
       }
     },
+    /* No gc */
+    global: globalThis,
+    IsHTMLDDA: document.all,
+    /* No agent */
     destroy() {
       $262.socket.emit("destroy");
     },
-    IsHTMLDDA: document.all,
     source: $SOURCE,
+  };
+
+  Object.defineProperties(globalThis, {
+    print: { value: print, writable: true, enumerable: false, configurable: true },
+    $262: { value: $262, writable: true, enumerable: false, configurable: true },
   });
-
-  function print(value) {
-    // If the `undefined` value is emitted directly, Socket.io will transmit the
-    // `null` value in its place, invalidating the reported output. Emit the
-    // value as a property of an ordinary object to avoid this behavior.
-    $262.socket.emit("print", { value });
-  }
-
-  window.print = print;
-}).call(this);
+}

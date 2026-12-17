@@ -31,8 +31,8 @@
     "url": "https://github.com/tc39/eshost"
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "error-stack-parser": "^2.1.4",
-    "recast": "^0.23.11",
     "selenium-webdriver": "^4.43.0",
     "server-destroy": "^1.0.1",
     "socket.io": "^4.8.3",
