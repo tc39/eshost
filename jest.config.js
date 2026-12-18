@@ -13,6 +13,8 @@ const jestConfig = {
   rootDir: "./",
   testMatch: ["<rootDir>/test/*.js", "<rootDir>/test/agents/*.js"],
   testPathIgnorePatterns: [],
+  // Starting a JVM-based host like Nashorn might take longer than the default 5s timeout
+  testTimeout: 15_000,
   transform: {},
   verbose: true,
 };
