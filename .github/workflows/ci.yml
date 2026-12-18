@@ -55,9 +55,7 @@ jobs:
       fail-fast: false
       matrix:
         # Omitted:
-        # - hermes: "esvu ✖ Fatal error installing Hermes Error: Command was killed with SIGSEGV (Segmentation fault): /home/runner/.esvu/bin/hermes /tmp/esvu_hermes_test.js"
-        # - libjs: Not installable with esvu, as of 1.3.0
-        # - nashorn: Not installable with esvu
+        # - hermes: No longer gets standalone releases, would need to build from source
         # - safari: Needs a macOS runner
         engine:
           - boa
@@ -65,6 +63,8 @@ jobs:
           - graaljs
           - javascriptcore
           - kiesel
+          - libjs
+          - nashorn
           - node
           - quickjs
           - spidermonkey
@@ -88,7 +88,8 @@ jobs:
 
       - name: Install engine
         run: |
-          mkdir -p "$HOME/.esvu/bin"
+          mkdir -p "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.esvu/bin" >> "$GITHUB_PATH"
           case "${{ matrix.engine }}" in
             boa)
@@ -103,31 +104,31 @@ jobs:
               npx esvu --engines=graaljs
               echo "ESHOST_SKIP_GRAALJS=" >> "$GITHUB_ENV"
               ;;
-            hermes)
-              npx esvu --engines=hermes
-              echo "ESHOST_SKIP_HERMES=" >> "$GITHUB_ENV"
-              ;;
             javascriptcore)
               npx esvu --engines=javascriptcore
               echo "ESHOST_SKIP_JAVASCRIPTCORE=" >> "$GITHUB_ENV"
               ;;
             kiesel)
-              curl -fsSL "https://files.kiesel.dev/kiesel-linux-$(uname -m)" -o "$HOME/.esvu/bin/kiesel"
-              chmod +x "$HOME/.esvu/bin/kiesel"
+              curl -fsSL "https://files.kiesel.dev/kiesel-linux-$(uname -m)" -o "$HOME/.local/bin/kiesel"
+              chmod +x "$HOME/.local/bin/kiesel"
               echo "ESHOST_SKIP_KIESEL=" >> "$GITHUB_ENV"
               ;;
             libjs)
-              if ! command -v serenity-js >/dev/null 2>&1; then
-                echo "LibJS binary (serenity-js) not found on PATH" >&2
-                exit 1
-              fi
+              run_id=$(gh run list -R LadybirdBrowser/ladybird -w js-and-wasm-artifacts.yml -b master -s success -L 1 --json databaseId --jq '.[0].databaseId')
+              gh run download "$run_id" -R LadybirdBrowser/ladybird -n ladybird-js-Linux-x86_64 -D "$RUNNER_TEMP"
+              mkdir -p "$HOME/.local/share/ladybird-js"
+              tar -xzf "$RUNNER_TEMP/ladybird-js-Linux-x86_64.tar.gz" -C "$HOME/.local/share/ladybird-js"
+              ln -s "$HOME/.local/share/ladybird-js/bin/js" "$HOME/.local/bin/ladybird-js"
               echo "ESHOST_SKIP_LIBJS=" >> "$GITHUB_ENV"
               ;;
             nashorn)
-              if ! command -v nashorn >/dev/null 2>&1; then
-                echo "Nashorn binary (nashorn) not found on PATH" >&2
-                exit 1
-              fi
+              curl -fsSL https://github.com/coursier/launchers/raw/master/cs-x86_64-pc-linux.gz | gzip -d > "$RUNNER_TEMP/cs"
+              chmod +x "$RUNNER_TEMP/cs"
+              "$RUNNER_TEMP/cs" bootstrap \
+                org.openjdk.nashorn:nashorn-core:latest.release \
+                --main-class org.openjdk.nashorn.tools.Shell \
+                --standalone \
+                --output "$HOME/.local/bin/nashorn"
               echo "ESHOST_SKIP_NASHORN=" >> "$GITHUB_ENV"
               ;;
             node)

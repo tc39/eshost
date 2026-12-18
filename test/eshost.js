@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { stripIndent } from "common-tags";
 import hasbin from "hasbin";
@@ -43,32 +42,29 @@ describe("Supported Hosts", () => {
 const isWindows =
   process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys";
 
-const makeHostPath = (binName) => {
-  return path.join(os.homedir(), ".esvu/bin", binName);
-};
-
 const hosts = [
   ["boa", { hostPath: "boa" }],
-  ["engine262", { hostPath: makeHostPath("engine262") }],
-  ["graaljs", { hostPath: makeHostPath("graaljs") }],
-  ["hermes", { hostPath: makeHostPath("hermes") }],
-  ["javascriptcore", { hostPath: makeHostPath("jsc") }],
-  ["kiesel", { hostPath: makeHostPath("kiesel") }],
-  ["libjs", { hostPath: makeHostPath("serenity-js") }],
-  ["node", { hostPath: "node" }], // Not provided by esvu
-  ["quickjs", { hostPath: makeHostPath("quickjs-run-test262") }],
-  ["spidermonkey", { hostPath: makeHostPath("sm") }],
-  ["v8", { hostPath: makeHostPath("v8") }],
-  ["xs", { hostPath: makeHostPath("xs") }],
+  ["engine262", { hostPath: "engine262" }],
+  ["graaljs", { hostPath: "graaljs" }],
+  ["hermes", { hostPath: "hermes" }],
+  ["javascriptcore", { hostPath: "jsc" }],
+  ["kiesel", { hostPath: "kiesel" }],
+  ["libjs", { hostPath: "ladybird-js" }],
+  ["nashorn", { hostPath: "nashorn" }],
+  ["node", { hostPath: "node" }],
+  ["quickjs", { hostPath: "quickjs-run-test262" }],
+  ["spidermonkey", { hostPath: "sm" }],
+  ["v8", { hostPath: "v8" }],
+  ["xs", { hostPath: "xs" }],
 ];
 
 const hostsOnWindows = [
   ["boa", { hostPath: "boa.exe" }],
-  ["engine262", { hostPath: makeHostPath("engine262.cmd") }],
-  ["kiesel", { hostPath: makeHostPath("kiesel.exe") }],
-  ["node", { hostPath: "node.exe" }], // Not provided by esvu
-  ["spidermonkey", { hostPath: makeHostPath("sm.exe") }],
-  ["v8", { hostPath: makeHostPath("v8.exe") }],
+  ["engine262", { hostPath: "engine262.cmd" }],
+  ["kiesel", { hostPath: "kiesel.exe" }],
+  ["node", { hostPath: "node.exe" }],
+  ["spidermonkey", { hostPath: "sm.exe" }],
+  ["v8", { hostPath: "v8.exe" }],
 ];
 
 if (process.env.CI) {
@@ -309,8 +305,9 @@ hosts.forEach(function (record) {
 
         it("handles thrown custom Errors that don't have Error.prototype", async () => {
           // https://github.com/bellard/quickjs/issues/497
-          // boa prints thrown objects that aren't Error instances as object literals, without calling toString.
-          if (["boa", "quickjs"].includes(type)) {
+          // boa and libjs print thrown objects that aren't Error instances as object literals, without calling toString.
+          // nashorn prints them as "[object Object]", without calling toString either.
+          if (["boa", "libjs", "nashorn", "quickjs"].includes(type)) {
             return;
           }
 
@@ -329,10 +326,7 @@ hosts.forEach(function (record) {
           expect(result.stdout).toBe("");
           expect(result.error).toBeTruthy();
           expect(result.error.message).toBe("FAIL!");
-          // libjs gets this wrong
-          if (type !== "libjs") {
-            expect(result.error.name).toBe("Foo2Error");
-          }
+          expect(result.error.name).toBe("Foo2Error");
         });
 
         it("handles thrown Errors without messages", async () => {
@@ -885,11 +879,14 @@ hosts.forEach(function (record) {
 
     describe("agent", () => {
       // These don't implement $262.agent.
+      // LibJS only defines a subset of $262.agent outside of test mode:
+      // https://github.com/LadybirdBrowser/ladybird/blob/40dfb09f92888d288bb783f3d13f2530522d9c9d/Libraries/LibJS/Rust/src/contrib/test262/agent_object.rs#L70-L82
       if (
         [
           "engine262",
           "hermes",
           "kiesel",
+          "libjs",
           "nashorn",
           "node",
           "chrome",
