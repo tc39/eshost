@@ -58,8 +58,22 @@ jobs:
         # - hermes: "esvu ✖ Fatal error installing Hermes Error: Command was killed with SIGSEGV (Segmentation fault): /home/runner/.esvu/bin/hermes /tmp/esvu_hermes_test.js"
         # - libjs: Not installable with esvu, as of 1.3.0
         # - nashorn: Not installable with esvu
+        # - safari: Needs a macOS runner
         engine:
-          [boa, engine262, graaljs, javascriptcore, kiesel, node, quickjs, spidermonkey, v8, xs]
+          - boa
+          - engine262
+          - graaljs
+          - javascriptcore
+          - kiesel
+          - node
+          - quickjs
+          - spidermonkey
+          - v8
+          - xs
+          - chrome
+          - edge
+          - firefox
+          - remote
     steps:
       - uses: actions/checkout@v6
 
@@ -135,6 +149,30 @@ jobs:
               npx esvu --engines=xs
               echo "ESHOST_SKIP_XS=" >> "$GITHUB_ENV"
               ;;
+            # The runner image provides the browsers and their drivers, see
+            # https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md#browsers-and-drivers
+            chrome)
+              echo "ESHOST_SKIP_CHROME=" >> "$GITHUB_ENV"
+              ;;
+            edge)
+              # For some reason this doesn't seem to be set up correctly by default:
+              # > [2499:2499:1218/130755.351691:FATAL:sandbox/linux/suid/client/setuid_sandbox_host.cc:172]
+              # > The SUID sandbox helper binary was found, but is not configured correctly.
+              # > Rather than run without sandboxing I'm aborting now.
+              # > You need to make sure that /opt/microsoft/msedge/msedge-sandbox is owned by root and has mode 4755.
+              sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
+              echo "ESHOST_SKIP_EDGE=" >> "$GITHUB_ENV"
+              ;;
+            firefox)
+              echo "ESHOST_SKIP_FIREFOX=" >> "$GITHUB_ENV"
+              ;;
+            remote)
+              xvfb-run -a "$GECKOWEBDRIVER/geckodriver" --port 4444 > /dev/null 2>&1 &
+              curl --retry 10 --retry-connrefused --retry-delay 1 --silent http://localhost:4444/status > /dev/null
+              echo "ESHOST_REMOTE_WEBDRIVER_SERVER=http://localhost:4444" >> "$GITHUB_ENV"
+              echo "ESHOST_REMOTE_BROWSERNAME=firefox" >> "$GITHUB_ENV"
+              echo "ESHOST_SKIP_REMOTE=" >> "$GITHUB_ENV"
+              ;;
             *)
               echo "Unknown engine: ${{ matrix.engine }}" >&2
               exit 1
@@ -144,5 +182,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run tests
+        # Avoid waiting for GitHub's 6 hour timeout if anything hangs
+        timeout-minutes: 5
         run: |
-          npm test
+          case "${{ matrix.engine }}" in
+            chrome|edge|firefox)
+              xvfb-run -a npm test
+              ;;
+            *)
+              npm test
+              ;;
+          esac

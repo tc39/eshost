@@ -17,18 +17,5 @@ const jestConfig = {
   verbose: true,
 };
 
-if (!process.env.CI) {
-  jestConfig.collectCoverageFrom.push(
-    "!<rootDir>/lib/BrowserAgent.js",
-    "!<rootDir>/lib/Server.js",
-    "!<rootDir>/lib/WebdriverAgent.js",
-    "!<rootDir>/lib/agents/chrome.js",
-    "!<rootDir>/lib/agents/edge.js",
-    "!<rootDir>/lib/agents/firefox.js",
-    "!<rootDir>/lib/agents/remote.js",
-    "!<rootDir>/lib/agents/safari.js",
-  );
-}
-
 export default jestConfig;
 export { jestConfig };

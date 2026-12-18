@@ -71,15 +71,13 @@ Creates an instance of a host agent for a particular host type.
 
 - `options`
 
-  | Property          | Description                                                                                                                                                                                                                                                                                                                                                                             |
-  | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `hostPath`        | Path to host to execute. For console hosts, this argument is required. For the specific browser runners, hostPath is optional and if omitted, the location for that browser will be detected automatically.                                                                                                                                                                             |
-  | `hostArguments`   | Command line arguments used when invoking your host. Not supported for browser hosts. `hostArguments` is an array of strings as you might pass to Node's spawn API.                                                                                                                                                                                                                     |
-  | `transform`       | A function to map the source to some other source before running the result on the underlying host.                                                                                                                                                                                                                                                                                     |
-  | `webHost`         | for web browser hosts only; URL host name from which to serve browser assets; optional; defaults to `"localhost"`                                                                                                                                                                                                                                                                       |
-  | `webPort`         | for web browser hosts only; URL port number from which to serve browser assets; optional; defaults to `1337`                                                                                                                                                                                                                                                                            |
-  | `capabilities`    | for `remote` host only; the Selenium/WebDriver capabilities to request for the remote session; all specified attributes will be forwarded to the server; [a listing of available attributes is available in the Selenium project's wiki](https://github.com/SeleniumHQ/selenium/wiki/DesiredCapabilities); the following attributes are required: ` { browserName, platform, version }` |
-  | `webdriverServer` | for `remote` host only; URL of the WebDriver server to which commands should be issued                                                                                                                                                                                                                                                                                                  |
+  | Property          | Description                                                                                                                                                                                                                                                                                        |
+  | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `hostPath`        | Path to host to execute. For console hosts, this argument is required. For the specific browser runners, hostPath is optional and if omitted, the location for that browser will be detected automatically.                                                                                        |
+  | `hostArguments`   | Command line arguments used when invoking your host. Not supported for browser hosts. `hostArguments` is an array of strings as you might pass to Node's spawn API.                                                                                                                                |
+  | `transform`       | A function to map the source to some other source before running the result on the underlying host.                                                                                                                                                                                                |
+  | `capabilities`    | for `remote` host only; the WebDriver capabilities to request for the remote session; all specified attributes will be forwarded to the server; [a listing of standard capabilities is available in the WebDriver spec](https://www.w3.org/TR/webdriver2/#capabilities); `browserName` is required |
+  | `webdriverServer` | for `remote` host only; URL of the WebDriver server to which commands should be issued                                                                                                                                                                                                             |
 
 ## `Agent`
 
@@ -126,7 +124,7 @@ The **`error` object** is similar to an error object you get in the host itself.
 
 ### `stop(): Promise<boolean>`
 
-Stops the currently executing script. For console agents, this kills the child process and resolves to `true` when an active child process was interrupted, or `false` otherwise. For browser agents, this stops the active evaluation and resolves to `true`.
+Stops the currently executing script and resolves to `true` if a script was interrupted, or `false` otherwise. Console agents kill the child process, and browser agents end the active evaluation.
 
 ### `destroy(): Promise<void>`
 
@@ -187,14 +185,16 @@ tests:
 ESHOST_SKIP_JAVASCRIPTCORE=1 ESHOST_SKIP_V8=1 npm test
 ```
 
-Tests for the "remote" agent can be configured to run against any arbitrary
-Selenium/WebDriver configuration through the specification of the following
-environment variables: `ESHOST_REMOTE_BROWSERNAME`, `ESHOST_REMOTE_VERSION`,
-`ESHOST_REMOTE_PLATFORM`. These values are used to define the host's
-capabilities; see the above documentation of `eshost.createAgent` for more
-details. For example, in a Unix-like system, the following command executes the
-project's tests in a remote instance of the Firefox web browser:
+Tests for the "remote" agent run against any arbitrary WebDriver server when
+both `ESHOST_REMOTE_WEBDRIVER_SERVER` and `ESHOST_REMOTE_BROWSERNAME` are set.
+`ESHOST_REMOTE_VERSION` and `ESHOST_REMOTE_PLATFORM` may optionally be set as
+well. The last three values are used to define the host's `browserName`,
+`browserVersion` and `platformName` capabilities; see the above documentation
+of `eshost.createAgent` for more details. For example, in a Unix-like system,
+the following commands execute the project's tests in a Firefox web browser
+driven by a local geckodriver:
 
 ```
-ESHOST_REMOTE_BROWSERNAME=firefox npm test
+geckodriver --port 4444 &
+ESHOST_REMOTE_WEBDRIVER_SERVER=http://localhost:4444 ESHOST_REMOTE_BROWSERNAME=firefox npm test
 ```
