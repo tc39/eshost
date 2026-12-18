@@ -14,10 +14,7 @@ export default defineConfig([
     plugins: { js },
     extends: ["js/recommended"],
     languageOptions: {
-      globals: {
-        ...globals.jest,
-        ...globals.node,
-      },
+      globals: globals.node,
     },
   },
   eslintPluginPrettierRecommended,

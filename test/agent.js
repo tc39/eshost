@@ -1,11 +1,12 @@
 import assert from "node:assert";
 import os from "node:os";
+import { describe, expect, it } from "vitest";
 
 import { Agent } from "../lib/Agent.js";
 
-describe("Agent", function () {
-  describe("Agent({ hostArguments })", function () {
-    it("accepts a single item string of hostArguments", function () {
+describe("Agent", () => {
+  describe("Agent({ hostArguments })", () => {
+    it("accepts a single item string of hostArguments", () => {
       const a = new Agent({
         hostPath: "../",
         hostArguments: "-a",
@@ -15,7 +16,7 @@ describe("Agent", function () {
       });
     });
 
-    it("a multiple item string of space delimited hostArguments", function () {
+    it("a multiple item string of space delimited hostArguments", () => {
       const a = new Agent({
         hostPath: "c:\\",
         hostArguments: "-a -b --c --dee",
@@ -25,7 +26,7 @@ describe("Agent", function () {
       });
     });
 
-    it("accepts a single item array of hostArguments", function () {
+    it("accepts a single item array of hostArguments", () => {
       const a = new Agent({
         hostPath: "../",
         hostArguments: ["-a"],
@@ -35,7 +36,7 @@ describe("Agent", function () {
       });
     });
 
-    it("a multiple item array of hostArguments", function () {
+    it("a multiple item array of hostArguments", () => {
       const a = new Agent({
         hostPath: "c:\\",
         hostArguments: ["-a", "-b", "--c", "--dee"],
@@ -45,7 +46,7 @@ describe("Agent", function () {
       });
     });
 
-    it("is forgiving of excessive spaces in hostArguments", function () {
+    it("is forgiving of excessive spaces in hostArguments", () => {
       const a = new Agent({
         hostPath: "/do/wa/diddy/",
         hostArguments: "-a     -b --c \t --dee",
@@ -56,8 +57,8 @@ describe("Agent", function () {
     });
   });
 
-  describe("Agent({ out })", function () {
-    it('accepts an option "out" for a user provided output directory', function () {
+  describe("Agent({ out })", () => {
+    it('accepts an option "out" for a user provided output directory', () => {
       const out = os.tmpdir();
       const a = new Agent({
         out,

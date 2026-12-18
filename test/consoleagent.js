@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import sinon from "sinon";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ConsoleAgent } from "../lib/ConsoleAgent.js";
 
@@ -148,24 +148,22 @@ describe("ConsoleAgent", () => {
   });
 
   describe("ConsoleAgent({ out })", () => {
-    let sandbox;
     let ccp;
     let child;
 
     beforeEach(async () => {
-      sandbox = sinon.createSandbox();
       child = new ChildProcess();
 
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
 
-      ccp = sandbox
-        .stub(ConsoleAgent.prototype, "createChildProcess")
-        .returns(Promise.resolve(child));
+      ccp = vi
+        .spyOn(ConsoleAgent.prototype, "createChildProcess")
+        .mockReturnValue(Promise.resolve(child));
     });
 
     afterEach(() => {
-      sandbox.restore();
+      vi.restoreAllMocks();
     });
 
     it('accepts an option "out" for a user provided output directory', async () => {
@@ -181,14 +179,11 @@ describe("ConsoleAgent", () => {
       const agent = new ConsoleAgent({
         out,
       });
-      await new Promise((resolve) => {
-        agent.evalScript("", {});
-        setTimeout(() => {
-          child.emit("close");
-          resolve();
-        }, 100);
-      });
-      expect(path.dirname(ccp.lastCall.args[0][0])).toBe(out);
+      const result = agent.evalScript("", {});
+      await vi.waitFor(() => expect(child.listenerCount("close")).toBe(1));
+      child.emit("close");
+      await result;
+      expect(path.dirname(ccp.mock.lastCall[0][0])).toBe(out);
     });
   });
 
@@ -259,7 +254,6 @@ describe("ConsoleAgent", () => {
   });
 
   describe("ConsoleAgent.prototype.evalScript", () => {
-    let sandbox;
     let compile;
     let child;
 
@@ -279,21 +273,22 @@ describe("ConsoleAgent", () => {
     };
 
     beforeEach(async () => {
-      sandbox = sinon.createSandbox();
       child = new ChildProcess();
 
       child.stdout = new EventEmitter();
       child.stderr = new EventEmitter();
 
-      compile = sandbox.stub(ConsoleAgent.prototype, "compile").callsFake((code) => code);
-      sandbox.stub(ConsoleAgent.prototype, "createChildProcess").returns(Promise.resolve(child));
+      compile = vi.spyOn(ConsoleAgent.prototype, "compile").mockImplementation((code) => code);
+      vi.spyOn(ConsoleAgent.prototype, "createChildProcess").mockReturnValue(
+        Promise.resolve(child),
+      );
 
-      sandbox.stub(fs, "writeFile").returns(Promise.resolve(child));
-      sandbox.stub(fs, "stat").returns(true);
+      vi.spyOn(fs, "writeFile").mockReturnValue(Promise.resolve(child));
+      vi.spyOn(fs, "stat").mockReturnValue(true);
     });
 
     afterEach(() => {
-      sandbox.restore();
+      vi.restoreAllMocks();
     });
 
     it("Does not call agent.compile() when attrs.flags.raw === true", async () => {
@@ -303,7 +298,7 @@ describe("ConsoleAgent", () => {
 
       child.emit("close");
 
-      expect(compile.callCount).toBe(0);
+      expect(compile).toHaveBeenCalledTimes(0);
     });
 
     it("Does call agent.compile() when attrs.flags.raw !== true", async () => {
@@ -322,7 +317,7 @@ describe("ConsoleAgent", () => {
 
       child.emit("close");
 
-      expect(compile.callCount).toBe(1);
+      expect(compile).toHaveBeenCalledTimes(1);
     });
   });
 });

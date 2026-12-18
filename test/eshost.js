@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stripIndent } from "common-tags";
-import hasbin from "hasbin";
 import Test262Stream from "test262-stream";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import * as eshost from "../lib/eshost.js";
 import * as runtimePath from "../lib/runtime-path.js";
@@ -107,28 +107,15 @@ if (isWindows) {
 
 const timeout = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-hosts.forEach(function (record) {
+hosts.forEach((record) => {
   const type = record[0];
   const options = record[1];
 
   const isSkipped = process.env[`ESHOST_SKIP_${type.toUpperCase()}`] || false;
   console.log(`ESHOST_SKIP_${type.toUpperCase()}: ${isSkipped ? "YES" : "NO"}`);
 
-  if (
-    !isSkipped &&
-    options.hostPath &&
-    !hasbin.sync(options.hostPath) &&
-    !fs.existsSync(options.hostPath)
-  ) {
-    console.error(`Unable to run tests - host not found: ${options.hostPath}`);
-  }
-
-  describe(`${type} (${options.hostPath || type})`, function () {
+  describe.skipIf(isSkipped)(`${type} (${options.hostPath || type})`, () => {
     let agent;
-
-    if (isSkipped) {
-      return;
-    }
 
     // Starting a browser might take longer than the default 5s timeout,
     // especially on slow CI runners. 120s seems excessive but Edge has been
@@ -145,13 +132,11 @@ hosts.forEach(function (record) {
       await agent?.destroy();
     });
 
-    describe("Normal script evaluation", function () {
-      describe("Code evaluation modes", () => {
+    describe("Normal script evaluation", () => {
+      describe.skipIf(
         // TODO: As of 2021-05-04, hermes and xs fail these tests.
-        if (["hermes", "xs"].includes(type)) {
-          return;
-        }
-
+        ["hermes", "xs"].includes(type),
+      )("Code evaluation modes", () => {
         it('strict mode evaluation, via "use strict" directive', async () => {
           let code = stripIndent`
             "use strict"
@@ -282,13 +267,11 @@ hosts.forEach(function (record) {
           expect(result.error.name).toBe("Error");
         });
 
-        it("handles thrown custom Errors", async () => {
+        it.skipIf(
           // https://github.com/bellard/quickjs/issues/497
           // boa prints thrown objects that aren't Error instances as object literals, without calling toString.
-          if (["boa", "quickjs"].includes(type)) {
-            return;
-          }
-
+          ["boa", "quickjs"].includes(type),
+        )("handles thrown custom Errors", async () => {
           const result = await agent.evalScript(
             'function Foo1Error(msg) { this.name = "Foo1Error"; this.message = msg }; Foo1Error.prototype = Error.prototype; throw new Foo1Error("Custom Message");',
           );
@@ -303,14 +286,12 @@ hosts.forEach(function (record) {
           }
         });
 
-        it("handles thrown custom Errors that don't have Error.prototype", async () => {
+        it.skipIf(
           // https://github.com/bellard/quickjs/issues/497
           // boa and libjs print thrown objects that aren't Error instances as object literals, without calling toString.
           // nashorn prints them as "[object Object]", without calling toString either.
-          if (["boa", "libjs", "nashorn", "quickjs"].includes(type)) {
-            return;
-          }
-
+          ["boa", "libjs", "nashorn", "quickjs"].includes(type),
+        )("handles thrown custom Errors that don't have Error.prototype", async () => {
           const result = await agent.evalScript(stripIndent`
             function Foo2Error(msg) {
               this.message = msg;
@@ -364,12 +345,10 @@ hosts.forEach(function (record) {
         expect(result).toEqual({ stdout: "true,false,true\n", stderr: "", error: null });
       });
 
-      it("defines $262 on the global object in module code", async () => {
+      it.skipIf(
         // hermes's and nashorn's CLIs can't evaluate module code.
-        if (["hermes", "nashorn"].includes(type)) {
-          return;
-        }
-
+        ["hermes", "nashorn"].includes(type),
+      )("defines $262 on the global object in module code", async () => {
         const result = await agent.evalScript("print(globalThis.$262 === $262);", {
           module: true,
         });
@@ -579,13 +558,11 @@ hosts.forEach(function (record) {
       });
     });
 
-    describe("Realm evaluation", function () {
-      it("can create new realms", async () => {
+    describe("Realm evaluation", () => {
+      it.skipIf(
         // hermes doesn't implement $262.createRealm.
-        if (["hermes"].includes(type)) {
-          return;
-        }
-
+        ["hermes"].includes(type),
+      )("can create new realms", async () => {
         const result = await agent.evalScript(stripIndent`
           var realm = $262.createRealm();
           realm.evalScript("var x = 1");
@@ -606,13 +583,11 @@ hosts.forEach(function (record) {
         `);
       });
 
-      it("can eval in new realms", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.createRealm.
         // xs's createRealm returns the current realm instead of creating a new one.
-        if (["hermes", "xs"].includes(type)) {
-          return;
-        }
-
+        ["hermes", "xs"].includes(type),
+      )("can eval in new realms", async () => {
         const result = await agent.evalScript(stripIndent`
           var x = 2;
           var realm = $262.createRealm();
@@ -631,12 +606,10 @@ hosts.forEach(function (record) {
         `);
       });
 
-      it("can eval in new scripts", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.evalScript.
-        if (["hermes"].includes(type)) {
-          return;
-        }
-
+        ["hermes"].includes(type),
+      )("can eval in new scripts", async () => {
         const result = await agent.evalScript(stripIndent`
           var x = 2;
           var result = $262.evalScript("x = 3;");
@@ -650,12 +623,10 @@ hosts.forEach(function (record) {
         expect(result).toEqual({ stdout: `3\n${completion}\n`, stderr: "", error: null });
       });
 
-      it("throws errors from evaling in new script", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.evalScript.
-        if (["hermes"].includes(type)) {
-          return;
-        }
-
+        ["hermes"].includes(type),
+      )("throws errors from evaling in new script", async () => {
         const result = await agent.evalScript(stripIndent`
           try {
             $262.evalScript("x+++");
@@ -667,13 +638,11 @@ hosts.forEach(function (record) {
         expect(result).toEqual({ stdout: "SyntaxError\n", stderr: "", error: null });
       });
 
-      it("can eval lexical bindings in new scripts", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.evalScript, and boa resolves names in the calling
         // script when it's compiled, so it doesn't see let bindings that $262.evalScript creates later.
-        if (["boa", "hermes"].includes(type)) {
-          return;
-        }
-
+        ["boa", "hermes"].includes(type),
+      )("can eval lexical bindings in new scripts", async () => {
         const result = await agent.evalScript(stripIndent`
           $262.evalScript("'use strict'; let x = 3;");
           print(x);
@@ -708,13 +677,11 @@ hosts.forEach(function (record) {
         `);
       });
 
-      it("supports realm nesting", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.createRealm.
         // xs's createRealm returns the current realm instead of creating a new one.
-        if (["hermes", "xs"].includes(type)) {
-          return;
-        }
-
+        ["hermes", "xs"].includes(type),
+      )("supports realm nesting", async () => {
         const result = await agent.evalScript(stripIndent`
           x = 0;
           $262.createRealm().evalScript(\`
@@ -739,12 +706,10 @@ hosts.forEach(function (record) {
         `);
       });
 
-      it("observes correct cross-script interaction semantics", async () => {
+      it.skipIf(
         // hermes doesn't implement $262.evalScript.
-        if (["hermes"].includes(type)) {
-          return;
-        }
-
+        ["hermes"].includes(type),
+      )("observes correct cross-script interaction semantics", async () => {
         const result = await agent.evalScript(stripIndent`
           $262.evalScript('let eshost;');
           try {
@@ -757,12 +722,23 @@ hosts.forEach(function (record) {
       });
     });
 
-    describe("Normal module evaluation", function () {
+    describe.skipIf(
+      // These can't evaluate all of the module fixtures.
+      [
+        "boa",
+        "hermes",
+        "kiesel",
+        "nashorn",
+        "node",
+        "xs",
+        "chrome",
+        "edge",
+        "firefox",
+        "remote",
+        "safari",
+      ].includes(type),
+    )("Normal module evaluation", () => {
       let records;
-      // TODO: This test has only been checked on these hosts.
-      if (!["graaljs", "javascriptcore", "spidermonkey", "v8"].includes(type)) {
-        return;
-      }
 
       beforeEach(async () => {
         const FAKE_TEST262 = path.join(process.cwd(), "test/fixtures/fake-test262");
@@ -829,12 +805,10 @@ hosts.forEach(function (record) {
     });
 
     describe('"transform" option', () => {
-      it("runs transforms", async () => {
+      it.skipIf(
         // The remote agent uses geckodriver in CI, which only supports one session at a time.
-        if (["remote"].includes(type)) {
-          return;
-        }
-
+        ["remote"].includes(type),
+      )("runs transforms", async () => {
         const agent = await eshost.createAgent(type, {
           ...options,
           transform(x) {
@@ -877,28 +851,24 @@ hosts.forEach(function (record) {
       });
     });
 
-    describe("agent", () => {
+    describe.skipIf(
       // These don't implement $262.agent.
       // LibJS only defines a subset of $262.agent outside of test mode:
       // https://github.com/LadybirdBrowser/ladybird/blob/40dfb09f92888d288bb783f3d13f2530522d9c9d/Libraries/LibJS/Rust/src/contrib/test262/agent_object.rs#L70-L82
-      if (
-        [
-          "engine262",
-          "hermes",
-          "kiesel",
-          "libjs",
-          "nashorn",
-          "node",
-          "chrome",
-          "edge",
-          "firefox",
-          "remote",
-          "safari",
-        ].includes(type)
-      ) {
-        return;
-      }
-
+      [
+        "engine262",
+        "hermes",
+        "kiesel",
+        "libjs",
+        "nashorn",
+        "node",
+        "chrome",
+        "edge",
+        "firefox",
+        "remote",
+        "safari",
+      ].includes(type),
+    )("agent", () => {
       const read = async (expression) => {
         const result = await agent.evalScript(`print(${expression});`);
         expect(result.error).toBe(null);

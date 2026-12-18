@@ -2,16 +2,27 @@
   "name": "eshost",
   "version": "9.0.0",
   "description": "Invoke ECMAScript scripts in any command line JS engine.",
+  "author": "Brian Terlson",
+  "license": "MIT",
+  "homepage": "https://github.com/tc39/eshost",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tc39/eshost"
+  },
   "type": "module",
   "exports": "./lib/eshost.js",
   "scripts": {
     "build:env": "./node_modules/.bin/esvu",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand --config=./jest.config.js",
+    "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint --fix ."
   },
-  "author": "Brian Terlson",
-  "license": "MIT",
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "error-stack-parser": "^2.1.4",
+    "selenium-webdriver": "^4.43.0",
+    "stackframe": "^1.3.4"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "common-tags": "^1.8.2",
@@ -20,21 +31,8 @@
     "eslint-plugin-prettier": "^5.5.5",
     "esvu": "^1.3.3",
     "globals": "^17.6.0",
-    "hasbin": "^1.2.3",
-    "jest": "^30.3.0",
     "prettier": "^3.8.3",
-    "sinon": "^21.1.2",
-    "test262-stream": "^1.4.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/tc39/eshost"
-  },
-  "dependencies": {
-    "acorn": "^8.19.2",
-    "error-stack-parser": "^2.1.4",
-    "selenium-webdriver": "^4.43.0",
-    "stackframe": "^1.3.4"
-  },
-  "homepage": "https://github.com/tc39/eshost"
+    "test262-stream": "^1.4.0",
+    "vitest": "^5.1.2"
+  }
 }
