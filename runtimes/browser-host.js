@@ -1,3 +1,4 @@
+/* global $262, ErrorStackParser */
 {
   const evalScript = (window, code, module, onError) => {
     const script = window.document.createElement("script");

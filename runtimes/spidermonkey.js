@@ -1,3 +1,4 @@
+/* global createIsHTMLDDA, detachArrayBuffer, evaluate, gc, getAbstractModuleSource, newGlobal */
 {
   const agent = (function (global) {
     /*
@@ -163,9 +164,9 @@ $262.agent = (function (global) {
       realm.$262.source = this.source;
       return realm.$262;
     },
-    detachArrayBuffer: globalThis.detachArrayBuffer,
-    evalScript: globalThis.evaluate,
-    gc: globalThis.gc,
+    detachArrayBuffer,
+    evalScript: evaluate,
+    gc,
     global: globalThis,
     IsHTMLDDA,
     agent,

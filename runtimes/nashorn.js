@@ -1,5 +1,7 @@
+/* global Java, load, loadWithNewGlobal */
 {
   // Nashorn has no globalThis
+  // eslint-disable-next-line no-shadow-restricted-names
   const globalThis = Function("return this")();
   const $262 = {
     /* No AbstractModuleSource */
