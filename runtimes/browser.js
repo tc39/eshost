@@ -2,7 +2,6 @@
   const print = function print(value) {
     $262.__eshostOutput(String(value));
   };
-  const structuredClone = globalThis.structuredClone;
   const $262 = {
     /* No AbstractModuleSource */
     createRealm() {

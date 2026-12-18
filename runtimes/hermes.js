@@ -1,14 +1,16 @@
+/* global HermesInternal, gc */
 // Hermes defines `print` itself, and `HermesInternal.detachArrayBuffer` with `-Xhermes-internal-test-methods`.
 //
 // https://github.com/facebook/hermes/blob/main/lib/VM/JSLib/HermesInternal.cpp
 
 {
+  const { detachArrayBuffer } = HermesInternal;
   const $262 = {
     /* No AbstractModuleSource */
     /* No createRealm */
-    detachArrayBuffer: globalThis.HermesInternal.detachArrayBuffer,
+    detachArrayBuffer,
     /* No evalScript */
-    gc: globalThis.gc,
+    gc,
     global: globalThis,
     /* No IsHTMLDDA */
     /* No agent */

@@ -1,4 +1,6 @@
+/* global Realm, WebAssembly, Worker, gc, performance */
 {
+  /* eslint-disable no-empty, no-unused-vars -- code vendored from V8 */
   const agent = (function () {
     /*
       Copyright 2017 the V8 project authors. All rights reserved.
@@ -115,6 +117,7 @@
     };
     return agent;
   })();
+  /* eslint-enable no-empty, no-unused-vars */
 
   const realmId = Realm.current();
   const $262 = {
@@ -133,7 +136,7 @@
     evalScript(code) {
       return Realm.eval(realmId, code);
     },
-    gc: globalThis.gc,
+    gc,
     global: globalThis,
     /* IsHTMLDDA is added below */
     agent,
@@ -154,7 +157,7 @@
   // natives syntax out of this file so that it parses without the flag.
   try {
     $262.IsHTMLDDA = Function("return %GetUndetectable()")();
-  } catch (error) {
+  } catch {
     /* No IsHTMLDDA */
   }
 

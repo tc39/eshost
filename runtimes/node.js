@@ -1,9 +1,9 @@
+/* global gc */
 {
   const vm = require("vm");
   const print = function print(value) {
     console.log(String(value));
   };
-  const structuredClone = globalThis.structuredClone;
   const $262 = {
     /* AbstractModuleSource is added below */
     createRealm() {
@@ -22,7 +22,7 @@
       }
       return vm.runInESHostContext(code, { displayErrors: false });
     },
-    gc: globalThis.gc,
+    gc,
     global: globalThis,
     /* No IsHTMLDDA */
     // TODO: Agent

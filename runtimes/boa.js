@@ -1,3 +1,4 @@
+/* global console */
 // Boa exposes its test262 host API as `$262` with `--test262-object`.
 //
 // https://github.com/boa-dev/boa/blob/main/core/runtime/src/test262.rs

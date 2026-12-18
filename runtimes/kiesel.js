@@ -1,23 +1,31 @@
+/* global Kiesel */
 // Kiesel exposes its test262 host functions on the `Kiesel` object.
 //
 // https://codeberg.org/kiesel-js/kiesel/src/branch/main/src/cli.zig
 
 {
-  const Kiesel = globalThis.Kiesel;
-  const print = Kiesel.print;
+  const {
+    createIsHTMLDDA,
+    createRealm,
+    detachArrayBuffer,
+    evalScript,
+    gc: { collect: gc },
+    print,
+  } = Kiesel;
+  const IsHTMLDDA = createIsHTMLDDA();
   const $262 = {
     /* No AbstractModuleSource */
     createRealm() {
-      const realm = Kiesel.createRealm();
+      const realm = createRealm();
       realm.eval(this.source);
       realm.$262.source = this.source;
       return realm.$262;
     },
-    detachArrayBuffer: Kiesel.detachArrayBuffer,
-    evalScript: Kiesel.evalScript,
-    gc: Kiesel.gc.collect,
+    detachArrayBuffer,
+    evalScript,
+    gc,
     global: globalThis,
-    IsHTMLDDA: Kiesel.createIsHTMLDDA(),
+    IsHTMLDDA,
     /* No agent */
     destroy() {
       /* noop */
