@@ -1,6 +1,6 @@
 {
   const print = function print(value) {
-    $262.socket.emit("print", String(value));
+    $262.__eshostOutput(String(value));
   };
   const structuredClone = globalThis.structuredClone;
   const $262 = {
@@ -21,10 +21,8 @@
       fdoc.body.appendChild(fscript);
       const f$262 = fwin.$262;
       f$262.source = this.source;
-      f$262.socket = this.socket;
-      f$262.destroy = function () {
-        document.body.removeChild(frame);
-      };
+      f$262.__eshostOutput = this.__eshostOutput;
+      f$262.__eshostEvalScript = this.__eshostEvalScript;
 
       return f$262;
     },
@@ -32,18 +30,15 @@
       structuredClone(buffer, { transfer: [buffer] });
     },
     evalScript(code) {
-      const s = document.createElement("script");
-      s.textContent = code;
       // The thrown value may be any value, including undefined.
       let threw = false;
       let error;
-      window.onerror = function (message, file, row, col, err) {
+      const onerror = window.onerror;
+      $262.__eshostEvalScript(globalThis, code, false, (err) => {
         threw = true;
         error = err;
-      };
-      document.body.appendChild(s);
-      window.onerror = null;
-
+      });
+      window.onerror = onerror;
       if (threw) {
         throw error;
       }
@@ -53,7 +48,8 @@
     IsHTMLDDA: document.all,
     /* No agent */
     destroy() {
-      $262.socket.emit("destroy");
+      // Removes the iframe that createRealm() created for this realm, if any.
+      globalThis.frameElement?.remove();
     },
     source: $SOURCE,
   };

@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { jest } from "@jest/globals";
 import { stripIndent } from "common-tags";
 import hasbin from "hasbin";
 import Test262Stream from "test262-stream";
@@ -21,7 +20,7 @@ describe("Supported Hosts", () => {
 
   it("compiles code with each console host's runtime", async () => {
     for (const hostType of eshost.SUPPORTED_HOSTS) {
-      // Browser hosts serve their runtime to the page instead of compiling it into the code.
+      // Browser hosts evaluate their runtime in the page instead of compiling it into the code.
       if (["chrome", "edge", "firefox", "remote", "safari"].includes(hostType)) {
         continue;
       }
@@ -43,14 +42,6 @@ describe("Supported Hosts", () => {
 
 const isWindows =
   process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys";
-
-// const capabilities = {
-//   browserName: process.env.ESHOST_REMOTE_BROWSERNAME || "firefox",
-//   platform: process.env.ESHOST_REMOTE_PLATFORM || "ANY",
-//   version: process.env.ESHOST_REMOTE_VERSION || "",
-// };
-
-// const webdriverServer = "http://localhost:4444/wd/hub";
 
 const makeHostPath = (binName) => {
   return path.join(os.homedir(), ".esvu/bin", binName);
@@ -81,17 +72,23 @@ const hostsOnWindows = [
 ];
 
 if (process.env.CI) {
-  hosts.push(
-    ["chrome", { hostPath: "chrome" }], // Not provided by esvu
-    ["firefox", { hostPath: "firefox" }], // Not provided by esvu
-    // ["remote", { webdriverServer, capabilities }]
-  );
+  // Selenium Manager locates the installed browsers and their drivers.
+  hosts.push(["chrome", {}], ["edge", {}], ["firefox", {}]);
+}
 
-  // hostsOnWindows.push(
-  //   ["chrome", { hostPath: "chrome.exe" }], // Not provided by esvu
-  //   ["firefox", { hostPath: "firefox.exe" }], // Not provided by esvu
-  //   ["remote", {}]
-  // );
+if (process.env.ESHOST_REMOTE_WEBDRIVER_SERVER && process.env.ESHOST_REMOTE_BROWSERNAME) {
+  const webdriverServer = process.env.ESHOST_REMOTE_WEBDRIVER_SERVER;
+  const capabilities = {
+    browserName: process.env.ESHOST_REMOTE_BROWSERNAME,
+  };
+  if (process.env.ESHOST_REMOTE_PLATFORM) {
+    capabilities.platformName = process.env.ESHOST_REMOTE_PLATFORM;
+  }
+  if (process.env.ESHOST_REMOTE_VERSION) {
+    capabilities.browserVersion = process.env.ESHOST_REMOTE_VERSION;
+  }
+
+  hosts.push(["remote", { webdriverServer, capabilities }]);
 }
 
 // console.log(`isWindows: ${isWindows}`);
@@ -117,7 +114,6 @@ const timeout = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 hosts.forEach(function (record) {
   const type = record[0];
   const options = record[1];
-  const effectiveType = type === "remote" ? options.capabilities.browserName : type;
 
   const isSkipped = process.env[`ESHOST_SKIP_${type.toUpperCase()}`] || false;
   console.log(`ESHOST_SKIP_${type.toUpperCase()}: ${isSkipped ? "YES" : "NO"}`);
@@ -138,15 +134,19 @@ hosts.forEach(function (record) {
       return;
     }
 
-    beforeEach(async () => {
+    // Starting a browser might take longer than the default 5s timeout,
+    // especially on slow CI runners. 120s seems excessive but Edge has been
+    // observed to take nearly a minute to start.
+    beforeAll(async () => {
       agent = await eshost.createAgent(type, options);
-    });
+    }, 120_000);
 
     afterEach(async () => {
-      if (agent) {
-        await agent.stop();
-        await agent.destroy();
-      }
+      await agent?.stop();
+    });
+
+    afterAll(async () => {
+      await agent?.destroy();
     });
 
     describe("Normal script evaluation", function () {
@@ -444,10 +444,6 @@ hosts.forEach(function (record) {
         // these operations are taking place, the host should not evaluate the
         // script.
         it("avoids race conditions in `stop`", async () => {
-          if (effectiveType === "firefox") {
-            return;
-          }
-
           const evaluationResult = agent.evalScript("print(1);");
 
           agent.stop();
@@ -465,14 +461,6 @@ hosts.forEach(function (record) {
 
         // mostly this test shouldn't hang (if it hangs, it's a bug)
         it("can kill infinite loops", async () => {
-          // The GeckoDriver project cannot currently destroy browsing sessions
-          // whose main thread is blocked.
-          // https://github.com/mozilla/geckodriver/issues/825
-
-          if (effectiveType === "firefox") {
-            return;
-          }
-
           const evaluationResult = agent.evalScript("while (true) { }; print(2);");
 
           await timeout(100);
@@ -490,14 +478,19 @@ hosts.forEach(function (record) {
             ]
           `);
         });
+
+        it("can evaluate again after `stop`", async () => {
+          await agent.evalScript("print(1);");
+          await agent.stop();
+
+          const result = await agent.evalScript("print(2);");
+
+          expect(result.error).toBe(null);
+          expect(result.stdout.match(/^2\r?\n/m)).toBeTruthy();
+        });
       });
 
       it("tolerates LINE SEPARATOR and PARAGRAPH SEPARATOR", async () => {
-        // Only the node agent embeds the code in a string literal, where these characters need escaping.
-        if (!["node"].includes(type)) {
-          return;
-        }
-
         const operations = [
           '\u2028print("U+2028 once");',
           '\u2029print("U+2029 once");',
@@ -545,34 +538,16 @@ hosts.forEach(function (record) {
       });
 
       it('creates "optional" environments correctly (hostArgs)', async () => {
-        if (!["javascriptcore", "node", "spidermonkey", "v8"].includes(type)) {
+        const cases = {
+          javascriptcore: ["--useDollarVM=true", 'print(typeof $vm === "object");'],
+          node: ["--stack-trace-limit=3", "print(Error.stackTraceLimit === 3);"],
+          spidermonkey: ["--disable-tosource", 'print(typeof uneval === "undefined");'],
+          v8: ["--stack-trace-limit=3", "print(Error.stackTraceLimit === 3);"],
+        };
+        if (!Object.hasOwn(cases, type)) {
           return;
         }
-
-        let source = "";
-        let hostArguments = "";
-
-        // Setup special cases
-
-        if (type === "v8") {
-          hostArguments = "--stack-trace-limit=3";
-          source = "print(Error.stackTraceLimit === 3);";
-        }
-
-        if (type === "javascriptcore") {
-          hostArguments = "--useDollarVM=true";
-          source = 'print(typeof $vm === "object");';
-        }
-
-        if (type === "spidermonkey") {
-          hostArguments = "--disable-tosource";
-          source = 'print(typeof uneval === "undefined");';
-        }
-
-        if (type === "node") {
-          hostArguments = "--stack-trace-limit=3";
-          source = "print(Error.stackTraceLimit === 3);";
-        }
+        const [hostArguments, source] = cases[type];
 
         const agent = await eshost.createAgent(type, {
           hostArguments,
@@ -674,7 +649,11 @@ hosts.forEach(function (record) {
           print(x);
           print(result);
         `);
-        expect(result).toEqual({ stdout: "3\n3\n", stderr: "", error: null });
+        // Browsers run the script in a script element, which doesn't expose its completion value.
+        const completion = ["chrome", "edge", "firefox", "remote", "safari"].includes(type)
+          ? "undefined"
+          : "3";
+        expect(result).toEqual({ stdout: `3\n${completion}\n`, stderr: "", error: null });
       });
 
       it("throws errors from evaling in new script", async () => {
@@ -792,8 +771,6 @@ hosts.forEach(function (record) {
       }
 
       beforeEach(async () => {
-        jest.setTimeout(60_000);
-
         const FAKE_TEST262 = path.join(process.cwd(), "test/fixtures/fake-test262");
 
         let captured = [];
@@ -813,16 +790,10 @@ hosts.forEach(function (record) {
         records = await new Promise((resolve) => {
           stream.on("end", () => resolve(captured));
         });
-        agent = await eshost.createAgent(type, options);
       });
 
-      afterEach(async () => {
-        jest.setTimeout(5_000);
+      afterEach(() => {
         records.length = 0;
-        if (agent) {
-          await agent.stop();
-          await agent.destroy();
-        }
       });
 
       it("Can evaluate module code", async () => {
@@ -864,11 +835,12 @@ hosts.forEach(function (record) {
     });
 
     describe('"transform" option', () => {
-      // TODO: Investigate browser exclusion.
-      if (["firefox", "chrome", "remote"].includes(type)) {
-        return;
-      }
       it("runs transforms", async () => {
+        // The remote agent uses geckodriver in CI, which only supports one session at a time.
+        if (["remote"].includes(type)) {
+          return;
+        }
+
         const agent = await eshost.createAgent(type, {
           ...options,
           transform(x) {
@@ -888,12 +860,7 @@ hosts.forEach(function (record) {
     });
 
     describe('"IsHTMLDDA"', () => {
-      // TODO: This test has only been checked on these hosts.
-      if (!["javascriptcore", "spidermonkey", "v8"].includes(type)) {
-        return;
-      }
       it("has a default IsHTMLDDA", async () => {
-        const agent = await eshost.createAgent(type, options);
         const result = await agent.evalScript(stripIndent`
           if (!("IsHTMLDDA" in $262)) {
             print("absent");
@@ -913,9 +880,6 @@ hosts.forEach(function (record) {
         } else {
           expect(lines).toEqual(["absent"]);
         }
-
-        await agent.stop();
-        await agent.destroy();
       });
     });
 
