@@ -1,3 +1,5 @@
+import { describe, expect, it } from "vitest";
+
 import SpiderMonkeyAgent from "../../lib/agents/spidermonkey.js";
 
 /*

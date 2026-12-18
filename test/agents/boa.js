@@ -1,4 +1,5 @@
 import { stripVTControlCharacters } from "node:util";
+import { describe, expect, it } from "vitest";
 
 import BoaAgent from "../../lib/agents/boa.js";
 
