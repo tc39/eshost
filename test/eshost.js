@@ -727,7 +727,6 @@ hosts.forEach((record) => {
       [
         "boa",
         "hermes",
-        "kiesel",
         "nashorn",
         "node",
         "xs",
