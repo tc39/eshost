@@ -52,6 +52,7 @@ const hosts = [
   ["libjs", { hostPath: "ladybird-js" }],
   ["nashorn", { hostPath: "nashorn" }],
   ["node", { hostPath: "node" }],
+  ["porffor", { hostPath: "porf" }],
   ["quickjs", { hostPath: "quickjs-run-test262" }],
   ["spidermonkey", { hostPath: "sm" }],
   ["v8", { hostPath: "v8" }],
@@ -560,8 +561,8 @@ hosts.forEach((record) => {
 
     describe("Realm evaluation", () => {
       it.skipIf(
-        // hermes doesn't implement $262.createRealm.
-        ["hermes"].includes(type),
+        // hermes and porffor don't implement $262.createRealm.
+        ["hermes", "porffor"].includes(type),
       )("can create new realms", async () => {
         const result = await agent.evalScript(stripIndent`
           var realm = $262.createRealm();
@@ -584,9 +585,9 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.createRealm.
+        // hermes and porffor don't implement $262.createRealm.
         // xs's createRealm returns the current realm instead of creating a new one.
-        ["hermes", "xs"].includes(type),
+        ["hermes", "porffor", "xs"].includes(type),
       )("can eval in new realms", async () => {
         const result = await agent.evalScript(stripIndent`
           var x = 2;
@@ -607,8 +608,8 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.evalScript.
-        ["hermes"].includes(type),
+        // hermes and porffor don't implement $262.evalScript.
+        ["hermes", "porffor"].includes(type),
       )("can eval in new scripts", async () => {
         const result = await agent.evalScript(stripIndent`
           var x = 2;
@@ -624,8 +625,8 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.evalScript.
-        ["hermes"].includes(type),
+        // hermes and porffor don't implement $262.evalScript.
+        ["hermes", "porffor"].includes(type),
       )("throws errors from evaling in new script", async () => {
         const result = await agent.evalScript(stripIndent`
           try {
@@ -639,9 +640,10 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.evalScript, and boa resolves names in the calling
-        // script when it's compiled, so it doesn't see let bindings that $262.evalScript creates later.
-        ["boa", "hermes"].includes(type),
+        // boa resolves names in the calling script when it's compiled, so it doesn't see let bindings
+        // that $262.evalScript creates later.
+        // hermes and porffor don't implement $262.evalScript.
+        ["boa", "hermes", "porffor"].includes(type),
       )("can eval lexical bindings in new scripts", async () => {
         const result = await agent.evalScript(stripIndent`
           $262.evalScript("'use strict'; let x = 3;");
@@ -678,9 +680,9 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.createRealm.
+        // hermes and porffor don't implement $262.createRealm.
         // xs's createRealm returns the current realm instead of creating a new one.
-        ["hermes", "xs"].includes(type),
+        ["hermes", "porffor", "xs"].includes(type),
       )("supports realm nesting", async () => {
         const result = await agent.evalScript(stripIndent`
           x = 0;
@@ -707,8 +709,8 @@ hosts.forEach((record) => {
       });
 
       it.skipIf(
-        // hermes doesn't implement $262.evalScript.
-        ["hermes"].includes(type),
+        // hermes and porffor don't implement $262.evalScript.
+        ["hermes", "porffor"].includes(type),
       )("observes correct cross-script interaction semantics", async () => {
         const result = await agent.evalScript(stripIndent`
           $262.evalScript('let eshost;');
@@ -729,6 +731,7 @@ hosts.forEach((record) => {
         "hermes",
         "nashorn",
         "node",
+        "porffor",
         "xs",
         "chrome",
         "edge",
@@ -861,6 +864,7 @@ hosts.forEach((record) => {
         "libjs",
         "nashorn",
         "node",
+        "porffor",
         "chrome",
         "edge",
         "firefox",
