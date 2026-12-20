@@ -18,6 +18,7 @@ env:
   ESHOST_SKIP_LIBJS: "1"
   ESHOST_SKIP_NASHORN: "1"
   ESHOST_SKIP_NODE: "1"
+  ESHOST_SKIP_PORFFOR: "1"
   ESHOST_SKIP_QUICKJS: "1"
   ESHOST_SKIP_SPIDERMONKEY: "1"
   ESHOST_SKIP_V8: "1"
@@ -66,6 +67,7 @@ jobs:
           - libjs
           - nashorn
           - node
+          - porffor
           - quickjs
           - spidermonkey
           - v8
@@ -133,6 +135,10 @@ jobs:
               ;;
             node)
               echo "ESHOST_SKIP_NODE=" >> "$GITHUB_ENV"
+              ;;
+            porffor)
+              curl -fsSL https://porffor.dev/install.sh | sh
+              echo "ESHOST_SKIP_PORFFOR=" >> "$GITHUB_ENV"
               ;;
             quickjs)
               npx esvu --engines=quickjs
